@@ -1,0 +1,1 @@
+from sapgm_benchmark.algorithms.sapgm_oneprox_modified import optimize_process
