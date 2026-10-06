@@ -38,6 +38,7 @@ def solve(
     time_limit=None,
     backtracking_factor=2.0,
     max_total_steps=None,
+    shrink_factor=None,
 ):
     if method not in METHODS + ("APGMO",):
         raise ValueError("Unknown method")
@@ -55,6 +56,11 @@ def solve(
         raise ValueError("L_init must be positive and finite")
     if not np.isfinite(backtracking_factor) or backtracking_factor <= 1:
         raise ValueError("backtracking_factor must exceed one")
+    reciprocal_shrink = shrink_factor is None
+    if shrink_factor is None:
+        shrink_factor = 1.0 / backtracking_factor
+    if not np.isfinite(shrink_factor) or not 0 < shrink_factor <= 1:
+        raise ValueError("shrink_factor must be finite and in (0, 1]")
     started = time.perf_counter()
     x = np.array(x0, dtype=float)
     old = x.copy()
@@ -148,7 +154,7 @@ def solve(
         accepted = False
         previous_L = L
         if method == "SAPGM_Back" and curvature_policy == "decrease_then_increase":
-            L = previous_L / backtracking_factor
+            L = previous_L / backtracking_factor if reciprocal_shrink else previous_L * shrink_factor
         initial_trial_L = L
         attempt = {
             "iteration": k + 1,
@@ -280,4 +286,5 @@ def solve(
         "history": hist,
         "curvature_policy": curvature_policy,
         "backtracking_factor": backtracking_factor,
+        "shrink_factor": shrink_factor,
     }

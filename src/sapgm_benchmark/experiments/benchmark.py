@@ -32,7 +32,12 @@ METHODS = (
     "oneprox",
     "oneprox-modified",
 )
-DEFAULT_METHODS = ("back-1", "back-1.5", "back-2", "mpb", "esgdm", "msgdb")
+REDUCTION_METHODS = {
+    f"back-{sigma}-rho{rho}": (float(sigma), rho) for sigma in ("1", "1.5", "2") for rho in (0.5, 0.8)
+}
+FIXED_REDUCTION_METHODS = {"back-fixed-rho0.5": 0.5, "back-fixed-rho0.8": 0.8}
+METHODS += tuple(REDUCTION_METHODS) + tuple(FIXED_REDUCTION_METHODS) + ("back-fixed-monotone",)
+DEFAULT_METHODS = tuple(REDUCTION_METHODS) + ("mpb", "esgdm", "msgdb")
 SUCCESS = {"stationary", "tolerance", "joint_tolerance", "residual_tolerance"}
 
 
@@ -51,6 +56,7 @@ class RunConfig:
     max_ls: int = 80
     dual_tol: float = 1e-7
     backtracking_factor: float = 2.0
+    shrink_factor: float | None = None
     quality_check: bool = False
     quality_time_limit: float = 5.0
 
@@ -66,6 +72,10 @@ class RunConfig:
             raise ValueError("sigma and epsilon must be nonnegative and finite")
         if not np.isfinite(self.backtracking_factor) or self.backtracking_factor <= 1:
             raise ValueError("backtracking_factor must exceed 1")
+        if self.shrink_factor is not None and (
+            not np.isfinite(self.shrink_factor) or not 0 < self.shrink_factor <= 1
+        ):
+            raise ValueError("shrink_factor must be finite and in (0, 1]")
 
 
 def json_safe(value):
@@ -147,6 +157,13 @@ def run_one(problem, x0, method, config=RunConfig()):
             "oneprox-modified": "SAPGM_OneProx_Modified",
         }.get(method, "SAPGM_Back")
         sigma = {"back-1": 1.0, "back-1.5": 1.5, "back-2": 2.0}.get(method, config.sigma)
+        shrink_factor = config.shrink_factor
+        if method in REDUCTION_METHODS:
+            sigma, shrink_factor = REDUCTION_METHODS[method]
+        elif method in FIXED_REDUCTION_METHODS:
+            shrink_factor = FIXED_REDUCTION_METHODS[method]
+        fixed = method in ("apgmo", "back-fixed", "back-fixed-monotone") or method in FIXED_REDUCTION_METHODS
+        nondecreasing = method in ("back-monotone", "back-fixed-monotone")
         x, h = solve(
             x0,
             p,
@@ -157,11 +174,12 @@ def run_one(problem, x0, method, config=RunConfig()):
             time_limit=config.time_limit,
             epsilon=config.epsilon,
             L_init=config.L_init,
-            fixed_mu=config.fixed_mu if method in ("apgmo", "back-fixed") else None,
-            curvature_policy="nondecreasing" if method == "back-monotone" else "decrease_then_increase",
+            fixed_mu=config.fixed_mu if fixed else None,
+            curvature_policy="nondecreasing" if nondecreasing else "decrease_then_increase",
             max_ls=config.max_ls,
             dual_tol=config.dual_tol,
             backtracking_factor=config.backtracking_factor,
+            shrink_factor=shrink_factor,
         )
         status, outer, seconds = h["termination"], h["iterations"], h["seconds"]
         details = {
@@ -175,6 +193,9 @@ def run_one(problem, x0, method, config=RunConfig()):
                 "rejected_trials",
                 "inner_retries",
                 "failure",
+                "shrink_factor",
+                "curvature_policy",
+                "backtracking_factor",
             )
         }
         details["final_residual"] = h["history"][-1]["residual"] if h["history"] else None

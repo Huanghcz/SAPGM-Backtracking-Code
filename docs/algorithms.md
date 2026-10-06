@@ -20,8 +20,9 @@ line search does not update the returned point.
 | `msgdb` | Multiple subgradient descent bundle method; convex components only; center-based joint stopping. |
 
 The default SAPGM-Back trial curvature is half the preceding accepted value;
-rejected trials multiply it by two. Both factors are controlled by
-`backtracking_factor`. The effective curvature is L/mu, and momentum accounts for
+rejected trials multiply it by two. `shrink_factor` independently controls the
+initial multiplier (0.5 or 0.8); `backtracking_factor` controls enlargement.
+Omitting `shrink_factor` preserves the reciprocal-expansion default. The effective curvature is L/mu, and momentum accounts for
 changes in this curvature. Joint stopping requires both the proximal residual
 and mu below epsilon. Fixed smoothing uses the residual alone.
 
@@ -35,6 +36,9 @@ to 0.25 and direction enrichment budget to 100, and MSGDB's direction/model-erro
 tolerances to 1e-4/1e-6. MSGDB uses a single minus sign for the descent direction;
 the printed Algorithm 1 sign inconsistency and its numerical check are documented
 in the implementation. These implementation choices must accompany comparisons.
+
+See [the reduction guide](curvature-reductions.md) for the six named configurations,
+fixed-smoothing controls and explicitly separate legacy image interfaces.
 
 ## Problem dictionary
 

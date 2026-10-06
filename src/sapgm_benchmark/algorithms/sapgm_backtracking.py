@@ -28,6 +28,7 @@ def optimize_process(x0, problem, L_init=1e-2, mu_power=2):
         curvature_policy=p.get("curvature_policy", "decrease_then_increase"),
         backtracking_factor=float(p.get("backtracking_factor", 2.0)),
         max_total_steps=p.get("max_total_steps"),
+        shrink_factor=p.get("shrink_factor"),
     )
     rows = info["history"]
     history = {key: [r[key] for r in rows] for key in ["residual", "mu", "L", "ell"]}

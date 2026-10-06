@@ -27,13 +27,25 @@ def main():
             Image.fromarray((255 * phantom).astype("uint8")).save(image_path)
         x0, p, target, observed, _ = build(image_path, noise=0.03, size=args.size)
         args.output.mkdir(parents=True, exist_ok=True)
-        for method in ("SAPGM_Back", "APGMO"):
+        for label, method, rho in [
+            ("SAPGM_50", "SAPGM_Back", 0.5),
+            ("SAPGM_20", "SAPGM_Back", 0.8),
+            ("APGMO", "APGMO", None),
+        ]:
             result, info = solve(
-                x0, p, method, fixed_mu=1.0, L_init=2.0, max_iter=12, max_total_steps=40, time_limit=20
+                x0,
+                p,
+                method,
+                fixed_mu=1.0,
+                L_init=2.0,
+                max_iter=12,
+                max_total_steps=40,
+                time_limit=20,
+                shrink_factor=rho,
             )
             decoded = np.clip(unhaar(result.reshape(target.shape)), 0, 1)
-            Image.fromarray((255 * decoded).astype("uint8")).save(args.output / f"{method}.png")
-            print(method, info["termination"], [p["f11"](result), p["f22"](result)])
+            Image.fromarray((255 * decoded).astype("uint8")).save(args.output / f"{label}.png")
+            print(label, info["termination"], [p["f11"](result), p["f22"](result)])
         result, info = scalar_fista(x0, p, [0.5, 0.5], max_iter=12, max_total_steps=40, time_limit=20)
         decoded = np.clip(unhaar(result.reshape(target.shape)), 0, 1)
         Image.fromarray((255 * decoded).astype("uint8")).save(args.output / "FISTA.png")

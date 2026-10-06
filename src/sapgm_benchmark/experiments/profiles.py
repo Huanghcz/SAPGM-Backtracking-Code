@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import csv
 import json
+import re
 from pathlib import Path
 
 import numpy as np
@@ -114,7 +115,25 @@ def profile_steps(values, xmax):
     return x, y
 
 
-def plot_profiles(run_directory, output, *, front_policy="finite", iteration_field="outer_iterations"):
+def method_style(method, index):
+    match = re.fullmatch(r"(?:back-|sigma)(1|1\.5|2)-rho(0\.5|0\.8)", method)
+    if match:
+        sigma, rho = match.groups()
+        color = {"1": "#E69B93", "1.5": "#D9534F", "2": "#9E292F"}[sigma]
+        label = rf"SAPGM ($\sigma={sigma}$, {50 if rho == '0.5' else 20}%)"
+        return label, color, "--" if rho == "0.5" else "-"
+    label = {"esgdm": "ESGDM", "mpb": "MPB", "msgdb": "MSGDB-center-joint"}.get(method, method)
+    color = {"ESGDM": "#2878B5", "MPB": "#E6A124", "MSGDB-center-joint": "#8B6BB8"}.get(
+        label, f"C{index % 10}"
+    )
+    return label, color, ["-", "--", "-.", ":"][index % 4]
+
+
+def plot_profiles(
+    run_directory, output, *, front_policy="finite", iteration_field="outer_iterations", layout="standard"
+):
+    if layout not in ("standard", "compact"):
+        raise ValueError("Unknown profile layout")
     import matplotlib
 
     matplotlib.use("Agg")
@@ -144,19 +163,27 @@ def plot_profiles(run_directory, output, *, front_policy="finite", iteration_fie
     if not metrics_rows:
         raise ValueError("No common applicable problems")
     out.mkdir(parents=True, exist_ok=True)
-    fig, axes = plt.subplots(3, 2, figsize=(8.4, 9.4), constrained_layout=True)
-    styles = ["-", "--", "-.", ":"]
-    for index, (key, ax) in enumerate(zip(METRICS, axes.flat)):
+    if layout == "compact":
+        plt.rcParams.update({"font.size": 7, "pdf.fonttype": 42, "svg.fonttype": "none"})
+        fig, axes = plt.subplots(3, 2, figsize=(5.1, 6.7))
+        fig.subplots_adjust(left=0.12, right=0.98, top=0.96, bottom=0.17, wspace=0.43, hspace=0.48)
+        panel_order = ("Iterations", "Time", "Hypervolume", "Gamma", "Delta", "Purity")
+    else:
+        fig, axes = plt.subplots(3, 2, figsize=(8.4, 9.4), constrained_layout=True)
+        panel_order = METRICS
+    for index, (key, ax) in enumerate(zip(panel_order, axes.flat)):
         matrix = np.asarray(matrices[key])
         finite = matrix[np.isfinite(matrix)]
         xmax = max(2.0, float(finite.max()) if finite.size else 2.0)
         for col, method in enumerate(methods):
             x, y = profile_steps(matrix[:, col], xmax)
-            ax.step(x, y, where="post", label=method, linestyle=styles[col % len(styles)], linewidth=1.5)
-        ax.set_xscale("log")
-        ax.xaxis.set_major_locator(FixedLocator(np.geomspace(1.0, xmax, 3)))
-        ax.xaxis.set_major_formatter(FuncFormatter(lambda value, _: f"{value:.3g}"))
-        ax.xaxis.set_minor_locator(NullLocator())
+            label, color, style = method_style(method, col)
+            ax.step(x, y, where="post", label=label, color=color, linestyle=style, linewidth=1.35)
+        if layout == "standard":
+            ax.set_xscale("log")
+            ax.xaxis.set_major_locator(FixedLocator(np.geomspace(1.0, xmax, 3)))
+            ax.xaxis.set_major_formatter(FuncFormatter(lambda value, _: f"{value:.3g}"))
+            ax.xaxis.set_minor_locator(NullLocator())
         title = "Total steps" if key == "Iterations" and iteration_field == "total_steps" else key
         ax.set(
             xlim=(1, xmax),
@@ -167,7 +194,14 @@ def plot_profiles(run_directory, output, *, front_policy="finite", iteration_fie
         )
         ax.grid(alpha=0.2)
     handles, labels = axes.flat[0].get_legend_handles_labels()
-    fig.legend(handles, labels, loc="outside upper center", ncol=min(3, len(methods)), frameon=False)
+    fig.legend(
+        handles,
+        labels,
+        loc="lower center" if layout == "compact" else "outside upper center",
+        ncol=min(3, len(methods)),
+        frameon=False,
+        fontsize=6.3 if layout == "compact" else None,
+    )
     for extension in ("pdf", "svg", "png"):
         fig.savefig(out / f"performance_profiles.{extension}", dpi=300)
     plt.close(fig)
@@ -178,6 +212,7 @@ def plot_profiles(run_directory, output, *, front_policy="finite", iteration_fie
     atomic_json(
         out / "profile_protocol.json",
         dict(
+            layout=layout,
             front_policy=front_policy,
             iteration_field=iteration_field,
             excluded_noncommon_problems=excluded,

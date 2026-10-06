@@ -30,6 +30,7 @@ def main(argv=None):
         "L_init",
         "dual_tol",
         "backtracking_factor",
+        "shrink_factor",
         "quality_time_limit",
     ):
         run.add_argument(
@@ -44,6 +45,20 @@ def main(argv=None):
     profiles.add_argument(
         "--iteration-field", choices=["outer_iterations", "total_steps"], default="outer_iterations"
     )
+    summary = commands.add_parser(
+        "summarize", help="Summarize saved JSON/JSON.GZ records without running solvers"
+    )
+    summary.add_argument("source", type=Path)
+    summary.add_argument("--output", type=Path, required=True)
+    summary.add_argument("--family")
+    summary.add_argument("--methods", nargs="+")
+    summary.add_argument("--problems", type=int, nargs="+")
+    summary.add_argument("--profiles", action="store_true")
+    summary.add_argument("--images", action="store_true")
+    summary.add_argument("--split", choices=["test", "tuning", "all"], default="test")
+    summary.add_argument("--expected-iterations", type=int)
+    profiles.add_argument("--layout", choices=["standard", "compact"], default="standard")
+    summary.add_argument("--layout", choices=["standard", "compact"], default="compact")
     args = parser.parse_args(argv)
     try:
         if args.command == "list":
@@ -61,6 +76,33 @@ def main(argv=None):
                 ),
             )
             print(f"Saved {len(rows)} records; {sum(r['native_success'] for r in rows)} native successes.")
+        elif args.command == "summarize":
+            from .experiments.summary import (
+                load_records,
+                select_records,
+                summarize_records,
+                summarize_images,
+                export_profile_input,
+            )
+
+            rows = load_records(args.source)
+            if args.images:
+                if args.profiles or args.methods or args.problems:
+                    raise ValueError("Image summaries do not support profile/method/problem options")
+                if args.family:
+                    rows = [row for row in rows if row["task"]["family"] == args.family]
+                summarize_images(
+                    rows, args.output, split=args.split, expected_iterations=args.expected_iterations
+                )
+            else:
+                rows = select_records(rows, family=args.family, methods=args.methods, problems=args.problems)
+                summarize_records(rows, args.output)
+                if args.profiles:
+                    from .experiments.profiles import plot_profiles
+
+                    directory = export_profile_input(rows, args.output / "profile_input")
+                    plot_profiles(directory, args.output / "profiles", layout=args.layout)
+            print(f"Summarized saved records in {args.output}; no solver runs.")
         else:
             from .experiments.profiles import plot_profiles
 
@@ -69,6 +111,7 @@ def main(argv=None):
                 args.output,
                 front_policy=args.front_policy,
                 iteration_field=args.iteration_field,
+                layout=args.layout,
             )
     except (ValueError, FileExistsError) as exc:
         parser.error(str(exc))

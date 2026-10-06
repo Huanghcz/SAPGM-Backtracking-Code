@@ -3,4 +3,4 @@
 from .problems import create_test_problems
 
 __all__ = ["create_test_problems"]
-__version__ = "1.0.0"
+__version__ = "1.1.0"

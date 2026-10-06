@@ -8,7 +8,7 @@ backtracking for nonsmooth multiobjective optimization.
 
 ## Included
 
-- SAPGM-Back with configurable smoothing decay, fixed smoothing and two curvature policies.
+- SAPGM-Back with independent 50%/20% curvature reductions, configurable smoothing decay and fixed smoothing.
 - Checked APGMO, MPB, ESGDM and MSGDB comparison implementations.
 - Scalar FISTA with explicit objective weights for image comparisons.
 - Additional OneProx variants and a smoothing steepest-descent implementation.
@@ -53,6 +53,24 @@ x, info = solve(
 )
 print(info["termination"], info["iterations"], info["total_steps"])
 ```
+
+## Curvature reductions and existing results
+
+The default comparison includes both reduction strategies at each smoothing
+exponent. Explicit names such as `back-1.5-rho0.5` and `back-1.5-rho0.8` keep them
+in the same matched-start run. `--shrink-factor` controls the initial reduction
+independently of the trial expansion factor.
+
+Summarize already saved data without invoking a solver:
+
+```bash
+sapgm-back summarize runs/quickstart --output runs/summary --profiles
+```
+
+JSON.GZ archives, family selection, joint-success iteration/time comparisons,
+and condition-level image summaries are supported. See
+[curvature reductions and summaries](docs/curvature-reductions.md) for all options
+and the separate legacy image policies.
 
 ## Layout
 

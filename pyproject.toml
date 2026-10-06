@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "sapgm-back-na"
-version = "1.0.0"
+version = "1.1.0"
 description = "SAPGM backtracking methods and reproducible nonsmooth multiobjective benchmarks"
 readme = "README.md"
 requires-python = ">=3.10"

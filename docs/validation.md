@@ -1,5 +1,17 @@
 # Local validation
 
+## Version 1.1.0
+
+- 89 pytest cases passed, including independent reduction/expansion controls,
+  fixed-smoothing configurations, distinct legacy curvature policies and
+  solver-free record summaries.
+- Aggregate and image summaries were cross-checked against existing saved
+  records; all six profile metrics agreed with the reference calculations.
+- Formatting, static checks and release-content scanning passed.
+- No full benchmark or image experiment was rerun for this code update.
+
+## Version 1.0.0 baseline validation
+
 Validated on Windows x64 with CPython 3.12.14, NumPy 2.5.3, SciPy 1.18.1,
 pymoo 0.6.2 and Matplotlib 3.11.2. The exact installed dependency versions are
 recorded in `requirements-tested.txt`, which is a constraint file for this
